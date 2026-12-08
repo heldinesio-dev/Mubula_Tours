@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+admin/dist/
+dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test and coverage outputs
+coverage/
+.nyc_output/
+
+# Vite and TypeScript caches
+.vite/
+*.tsbuildinfo
+
+# Editor settings
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.swp
+*~

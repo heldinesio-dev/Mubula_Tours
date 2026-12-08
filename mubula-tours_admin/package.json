@@ -1,0 +1,13 @@
+{
+  "name": "mubula-tours",
+  "private": true,
+  "workspaces": [
+    "admin",
+    "shared"
+  ],
+  "scripts": {
+    "dev:admin": "npm run dev --workspace=@mubula/admin",
+    "build:admin": "npm run build --workspace=@mubula/admin",
+    "lint:admin": "npm run lint --workspace=@mubula/admin"
+  }
+}

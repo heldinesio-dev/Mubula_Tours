@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-AO">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#173f35" />
+    <meta
+      name="description"
+      content="Consulte e compare tarifas de transporte rodoviário interprovincial em Angola."
+    />
+    <title>Mubula Tours | Compare tarifas</title>
+    <link rel="icon" href="assets/favicon.ico" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/main.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a
+          class="brand"
+          href="#inicio"
+          aria-label="Mubula Tours, página inicial"
+        >
+          <img
+            src="assets/images/emblem-transparent.webp"
+            alt=""
+            class="brand-mark"
+          />
+          <span class="brand-name">Mubula <strong>Tours</strong></span>
+        </a>
+        <nav class="main-nav" aria-label="Navegação principal">
+          <a href="#pesquisa">Pesquisar</a>
+          <a href="#rotas">Rotas</a>
+          <a href="#operadoras">Operadoras</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="inicio">
+      <section class="hero">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">Viagem interprovincial em Angola</p>
+            <h1>Encontre a sua rota.<br /><span>Compare as tarifas.</span></h1>
+            <p class="hero-lead">
+              Consulte preços anunciados pelas operadoras e tome uma decisão
+              informada antes de viajar.
+            </p>
+          </div>
+
+          <form class="search-panel" id="travel-search" novalidate>
+            <div class="search-panel-heading">
+              <h2>Pesquisar viagem</h2>
+              <button
+                class="swap-button"
+                id="swap-route"
+                type="button"
+                aria-label="Trocar origem e destino"
+                title="Trocar origem e destino"
+              >
+                ⇄
+              </button>
+            </div>
+
+            <div class="search-grid">
+              <fieldset class="route-field">
+                <legend>Origem</legend>
+                <label for="origin-province">Província</label>
+                <select id="origin-province" name="originProvince" required>
+                  <option value="">Selecionar província</option>
+                </select>
+                <label for="origin-municipality">Município / Terminal</label>
+                <select id="origin-municipality" name="originMunicipality">
+                  <option value="">Qualquer disponível</option>
+                </select>
+              </fieldset>
+
+              <fieldset class="route-field">
+                <legend>Destino</legend>
+                <label for="destination-province">Província</label>
+                <select
+                  id="destination-province"
+                  name="destinationProvince"
+                  required
+                >
+                  <option value="">Selecionar província</option>
+                </select>
+                <label for="destination-municipality"
+                  >Município / Terminal</label
+                >
+                <select
+                  id="destination-municipality"
+                  name="destinationMunicipality"
+                >
+                  <option value="">Qualquer disponível</option>
+                </select>
+              </fieldset>
+            </div>
+
+            <p
+              class="form-error"
+              id="form-error"
+              role="alert"
+              aria-live="polite"
+            ></p>
+            <button class="search-button" type="submit">
+              <span>Ver tarifas</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section class="popular-section" id="pesquisa">
+        <div class="section-inner">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Atalhos disponíveis</p>
+              <h2>Rotas mais consultadas</h2>
+            </div>
+            <p>Baseadas apenas nos dados tarifários atuais.</p>
+          </div>
+          <div class="route-shortcuts" id="route-shortcuts"></div>
+        </div>
+      </section>
+
+      <section class="results-section" id="results" aria-live="polite">
+        <div class="section-inner">
+          <div id="results-content"></div>
+        </div>
+      </section>
+
+      <section class="how-section">
+        <div class="section-inner">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Como funciona</p>
+              <h2>Compare antes de adquirir</h2>
+            </div>
+          </div>
+          <div class="steps-grid">
+            <article class="step">
+              <span>01</span>
+              <h3>Escolha a rota</h3>
+              <p>
+                Selecione a província e, quando disponível, o município ou
+                terminal de partida e chegada.
+              </p>
+            </article>
+            <article class="step">
+              <span>02</span>
+              <h3>Compare os preços</h3>
+              <p>
+                Veja os valores disponíveis por operadora e a diferença em
+                relação à opção mais económica anunciada.
+              </p>
+            </article>
+            <article class="step">
+              <span>03</span>
+              <h3>Confirme na operadora</h3>
+              <p>
+                A compra é feita directamente com a empresa. Confirme preço,
+                terminal e data antes de viajar.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="operators-section" id="operadoras">
+        <div class="section-inner">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Operadoras nos dados</p>
+              <h2>Agências disponíveis</h2>
+            </div>
+          </div>
+          <div class="operators-grid" id="operators-grid"></div>
+        </div>
+      </section>
+
+      <section class="routes-section" id="rotas">
+        <div class="section-inner">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Catálogo</p>
+              <h2>Explore as rotas registadas</h2>
+            </div>
+          </div>
+          <div class="route-catalog" id="route-catalog"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a
+            class="footer-wordmark"
+            href="#inicio"
+            aria-label="Mubula Tours, página inicial"
+          >
+            <span>Mubula</span>
+            <strong>Tours</strong>
+          </a>
+          <p>
+            Informação sobre tarifas rodoviárias interprovinciais em Angola.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a href="#pesquisa">Pesquisar viagem</a>
+          <a href="#rotas">Consultar rotas</a>
+          <a href="#operadoras">Operadoras</a>
+        </div>
+        <p class="footer-note">
+          O Mubula não vende bilhetes, processa pagamentos ou realiza reservas.
+          Os dados devem ser confirmados junto da operadora.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

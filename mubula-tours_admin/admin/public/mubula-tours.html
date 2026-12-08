@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MUBULA TOURS - Bilhetes Interprovinciais & Painel de Administração</title>
+  
+  <!-- Leaflet CSS & JS (Zero worker issues, 100% reliable locally and on web) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    #map {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #ea580c;
+      border-radius: 9999px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeIn {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+    /* Reset Leaflet default divIcon square box */
+    .leaflet-div-icon {
+      background: transparent !important;
+      border: none !important;
+    }
+    .custom-leaflet-marker {
+      background: transparent !important;
+      border: none !important;
+    }
+    .province-marker-wrapper {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.45));
+      transition: transform 0.15s ease-out;
+    }
+    .province-marker-wrapper:hover {
+      transform: translate(-50%, -105%) scale(1.12);
+      z-index: 9999 !important;
+    }
+    .province-pin-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #f97316;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      transition: all 0.2s;
+    }
+    .province-pin-badge.is-origin {
+      background: #ea580c !important;
+      border-color: #ffffff !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(234,88,12,1) !important;
+    }
+    .province-pin-badge.is-dest {
+      background: #2563eb !important;
+      border-color: #ffffff !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(37,99,235,1) !important;
+    }
+    .province-pin-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f97316;
+      display: inline-block;
+    }
+    .province-pin-tip {
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #f97316;
+      margin-top: -1px;
+    }
+    .province-pin-tip.is-origin {
+      border-top-color: #ea580c !important;
+    }
+    .province-pin-tip.is-dest {
+      border-top-color: #2563eb !important;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(249,115,22,0.4) !important;
+      border-radius: 14px !important;
+      padding: 4px !important;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
+    }
+    .leaflet-popup-tip {
+      background: #0f172a !important;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+  <!-- SPLASH SCREEN -->
+  <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white transition-opacity duration-700">
+    <div class="flex flex-col items-center text-center px-4 animate-fadeIn">
+      <div class="w-20 h-20 rounded-3xl bg-amber-500/20 border-2 border-amber-500/40 flex items-center justify-center text-amber-500 shadow-2xl mb-6 shadow-amber-500/20 text-4xl font-black">
+        🚌
+      </div>
+      <h1 class="text-4xl sm:text-6xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500">
+        MUBULA TOURS
+      </h1>
+      <p class="mt-3 text-xs sm:text-sm font-semibold tracking-widest text-slate-300 uppercase">
+        Viagens Interprovinciais em Angola
+      </p>
+      <div class="mt-8 flex items-center gap-2">
+        <div class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></div>
+        <span class="text-xs text-slate-400 font-medium">A carregar rotas e painel administrativo...</span>
+      </div>
+      <button onclick="skipSplash()" class="mt-8 text-xs text-amber-400/80 hover:text-amber-300 underline cursor-pointer">
+        Entrar Direto ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- MAP CONTAINER -->
+  <div id="map"></div>
+
+  <!-- TOP HEADER BAR -->
+  <header class="fixed top-0 left-0 right-0 z-20 flex items-center justify-between px-3 sm:px-6 py-3 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 shadow-2xl">
+    <div class="flex items-center gap-3">
+      <button id="menu-toggle" onclick="toggleSidePanel()" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 transition-colors border border-slate-700 cursor-pointer">
+        <span class="text-base font-bold">☰</span>
+      </button>
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-600 to-orange-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20 font-black text-lg">
+          🚌
+        </div>
+        <div>
+          <span class="font-black tracking-wider text-base sm:text-lg text-white">MUBULA <span class="text-amber-500">TOURS</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[10px] font-bold uppercase tracking-wider text-amber-400/90 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+            Angola
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Download HTML Button -->
+      <button onclick="downloadSelfHtml()" title="Baixar este programa como arquivo .html completo" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-200 bg-slate-800/90 hover:bg-slate-700 hover:text-white border border-slate-700 transition-all cursor-pointer">
+        <span>💾</span>
+        <span class="hidden md:inline">Baixar .HTML</span>
+      </button>
+
+      <!-- Admin Gate Button -->
+      <button onclick="openAdminGate()" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-amber-500 hover:to-orange-500 shadow-lg shadow-orange-500/20 border border-amber-400/30 transition-all cursor-pointer">
+        <span>🔐</span>
+        <span>Painel Admin</span>
+        <span id="header-orders-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-slate-950 text-amber-400 border border-amber-400/40">
+          0
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <!-- PASSENGER SIDEBAR DRAWER -->
+  <aside id="passenger-drawer" class="fixed top-14 left-0 bottom-0 z-10 w-full sm:w-[420px] bg-white/98 text-slate-900 shadow-2xl backdrop-blur-md flex flex-col border-r border-slate-200 transition-transform duration-300">
+    <div class="p-4 sm:p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4">
+      
+      <!-- Drawer Header -->
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
+          <span>📍</span> Planeie a sua Viagem
+        </h2>
+        <p class="text-xs text-slate-500 mt-0.5">Selecione o percurso para comparar preços e horários</p>
+      </div>
+
+      <!-- Route Selector Box -->
+      <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Origem (Partida)</label>
+          <select id="origin-select" onchange="onOriginSelectChange()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-xs cursor-pointer"></select>
+        </div>
+
+        <div class="flex justify-center -my-1">
+          <button onclick="swapRouteProvinces()" title="Inverter rota" class="p-1.5 rounded-full bg-white border border-slate-200 shadow-xs text-slate-500 hover:text-amber-600 hover:border-amber-400 transition-all cursor-pointer">
+            ⇅
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Destino (Chegada)</label>
+          <select id="destination-select" onchange="onDestinationSelectChange()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-xs cursor-pointer"></select>
+        </div>
+
+        <!-- Popular Destinations Chips -->
+        <div class="pt-1">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Destinos Populares:</span>
+          <div class="flex flex-wrap gap-1" id="popular-chips"></div>
+        </div>
+
+        <button id="btn-calc-route" onclick="calcularRota()" class="w-full py-3.5 px-4 rounded-xl font-extrabold uppercase text-xs tracking-wider text-white shadow-lg bg-gradient-to-r from-amber-600 via-orange-500 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <span>Calcular Rota e Comparar Preços</span>
+        </button>
+      </div>
+
+      <!-- Route Info -->
+      <div id="route-info-box" class="hidden p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border-l-4 border-amber-500 text-xs text-slate-800 space-y-1.5 animate-fadeIn">
+        <div class="flex items-center justify-between">
+          <span id="route-title" class="font-bold text-slate-900 text-sm">-</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">Traçado Rodoviário</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1 font-medium text-slate-700">
+          <span>📍 Distância: <b id="route-dist">-</b></span>
+          <span>⏱️ Tempo est.: <b id="route-dur">-</b></span>
+        </div>
+      </div>
+
+      <!-- Company Offers -->
+      <div id="company-offers-section" class="hidden space-y-3 pt-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Transportadoras & Tarifas</h3>
+          <span class="text-[10px] text-slate-500">Tarifa atualizada</span>
+        </div>
+        <div id="company-offers-list" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+      <span>© Mubula Tours Angola</span>
+      <button onclick="openAdminGate()" class="font-bold text-amber-700 hover:underline cursor-pointer">
+        Painel Admin ➔
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAP LEGEND -->
+  <div class="fixed bottom-4 right-4 z-20 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-3 rounded-xl shadow-xl text-xs text-slate-300 hidden sm:block">
+    <span class="font-bold text-[11px] uppercase tracking-wider text-amber-400 block mb-1.5">Legenda do Mapa Angola</span>
+    <div class="space-y-1.5">
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-blue-500 border border-white inline-block"></span>
+        <span>Províncias & Terminais</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-5 h-1.5 rounded-full bg-orange-500 inline-block"></span>
+        <span>Traçado da Rota Rodoviária</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOKING MODAL -->
+  <div id="booking-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+    <div class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-6 text-slate-900">
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-900 text-white p-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 font-bold text-xl">
+            🚌
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white leading-tight">Emissão de Bilhete Interprovincial</h3>
+            <p id="booking-modal-company" class="text-xs text-amber-200/80">Mubula Tours</p>
+          </div>
+        </div>
+        <button onclick="closeBookingModal()" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 text-xl font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div id="booking-route-summary" class="bg-amber-50 border-b border-amber-100 p-4 text-xs sm:text-sm text-slate-700 flex flex-wrap items-center justify-between gap-3"></div>
+
+      <form onsubmit="submitBooking(event)" class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+        <div class="space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">👤 Dados do Passageiro</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nome Completo *</label>
+              <input id="pass-name" type="text" required placeholder="ex: Manuel António Afonso" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do B.I. ou Passaporte *</label>
+              <input id="pass-doc" type="text" required placeholder="ex: 005432819LA042" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg uppercase focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefone / WhatsApp *</label>
+              <input id="pass-phone" type="tel" required placeholder="ex: +244 923 456 789" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+              <input id="pass-email" type="email" placeholder="passageiro@email.com" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-3 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">📅 Detalhes da Viagem</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Data</label>
+              <input id="pass-date" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Horário</label>
+              <select id="pass-time" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500">
+                <option value="06:00">06:00 (Partida Manhã)</option>
+                <option value="07:30" selected>07:30 (Partida Manhã)</option>
+                <option value="10:00">10:00 (Partida)</option>
+                <option value="13:30">13:30 (Partida Tarde)</option>
+                <option value="20:30">20:30 (Partida Noite)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Assento</label>
+              <select id="pass-seat" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500">
+                <option value="Assento 04 (Frente - Janela)">Assento 04 (Frente - Janela)</option>
+                <option value="Assento 08 (Meio - Corredor)">Assento 08 (Meio - Corredor)</option>
+                <option value="Assento 12 (Meio - Janela)" selected>Assento 12 (Meio - Janela)</option>
+                <option value="Assento 22 (Janela)">Assento 22 (Janela)</option>
+                <option value="Assento 28 (Fundo - Janela)">Assento 28 (Fundo - Janela)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Passageiros</label>
+              <select id="pass-count" onchange="updateBookingTotalDisplay()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500">
+                <option value="1">1 Passageiro</option>
+                <option value="2">2 Passageiros</option>
+                <option value="3">3 Passageiros</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Forma de Pagamento</label>
+              <select id="pass-payment" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500">
+                <option value="multicaixa_express">Multicaixa Express (MCX)</option>
+                <option value="transferencia">Transferência Bancária (IBAN)</option>
+                <option value="dinheiro_terminal">Pagamento no Balcão</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div>
+            <span class="text-xs text-slate-500 block">Total a Pagar:</span>
+            <span id="booking-modal-total-price" class="text-xl font-black text-amber-600">0 Kz</span>
+          </div>
+          <div class="flex gap-2 w-full sm:w-auto">
+            <button type="button" onclick="closeBookingModal()" class="flex-1 sm:flex-initial px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">
+              Cancelar
+            </button>
+            <button type="submit" class="flex-1 sm:flex-initial px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 rounded-xl shadow-lg shadow-orange-500/20 cursor-pointer">
+              Confirmar & Emitir Bilhete
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TICKET VOUCHER MODAL -->
+  <div id="voucher-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
+    <div class="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-6 text-slate-900">
+      
+      <!-- Voucher Top Bar -->
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-900 p-5 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🎫</span>
+          <div>
+            <h3 class="font-black text-base text-white tracking-wide">BILHETE DE EMBARQUE</h3>
+            <p id="voucher-number" class="text-xs font-mono text-amber-300">MUB-2026-0000</p>
+          </div>
+        </div>
+        <button onclick="closeVoucherModal()" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 text-xl font-bold cursor-pointer">✕</button>
+      </div>
+
+      <!-- Ticket Body -->
+      <div class="p-6 space-y-5" id="printable-ticket">
+        <div class="flex items-center justify-between border-b border-dashed border-slate-300 pb-4">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400">Transportadora</span>
+            <h4 id="voucher-company" class="font-bold text-slate-900 text-sm">MACON</h4>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] uppercase font-bold text-slate-400">Estado</span>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800">
+              Confirmado
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400">Origem</span>
+            <div id="voucher-origin" class="font-extrabold text-base text-slate-900">Luanda</div>
+            <span class="text-[10px] text-slate-500">Terminal Principal</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400">Destino</span>
+            <div id="voucher-dest" class="font-extrabold text-base text-slate-900">Benguela</div>
+            <span class="text-[10px] text-slate-500">Terminal Rodoviário</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 text-center border-y border-slate-100 py-3">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Data</span>
+            <span id="voucher-date" class="text-xs font-bold text-slate-800">-</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Hora</span>
+            <span id="voucher-time" class="text-xs font-bold text-slate-800">-</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Assento</span>
+            <span id="voucher-seat" class="text-xs font-bold text-amber-600">-</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Duração</span>
+            <span id="voucher-dur" class="text-xs font-bold text-slate-800">-</span>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <span class="text-[10px] uppercase font-bold text-slate-400">Passageiro</span>
+          <div id="voucher-passenger" class="font-bold text-slate-800 text-sm">Manuel Afonso</div>
+          <div class="flex items-center gap-4 text-xs text-slate-500 pt-0.5">
+            <span id="voucher-doc">Doc: 005432819LA042</span>
+            <span id="voucher-phone">Tel: 923 456 789</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-amber-50 p-4 rounded-xl border border-amber-200">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-amber-800">Pagamento</span>
+            <div id="voucher-payment" class="text-xs font-bold text-slate-800">Multicaixa Express</div>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] uppercase font-bold text-amber-800">Valor Total</span>
+            <div id="voucher-price" class="text-lg font-black text-amber-700">14 500 Kz</div>
+          </div>
+        </div>
+
+        <!-- Simulated Barcode -->
+        <div class="pt-2 text-center">
+          <div class="h-10 w-full flex items-center justify-center gap-1 opacity-80">
+            <div class="h-full w-1 bg-black"></div><div class="h-full w-2 bg-black"></div><div class="h-full w-0.5 bg-black"></div><div class="h-full w-3 bg-black"></div><div class="h-full w-1 bg-black"></div><div class="h-full w-2 bg-black"></div><div class="h-full w-0.5 bg-black"></div><div class="h-full w-2.5 bg-black"></div><div class="h-full w-1 bg-black"></div><div class="h-full w-3 bg-black"></div><div class="h-full w-1 bg-black"></div><div class="h-full w-2 bg-black"></div>
+          </div>
+          <span class="text-[10px] font-mono tracking-widest text-slate-400 uppercase mt-1 block">Apresente este bilhete no momento do embarque</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button onclick="window.print()" class="px-4 py-2.5 rounded-xl font-bold text-xs bg-slate-800 text-white hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer">
+          <span>🖨️</span> Imprimir Bilhete
+        </button>
+        <button onclick="closeVoucherModal()" class="px-5 py-2.5 rounded-xl font-bold text-xs bg-amber-600 text-white hover:bg-amber-700 cursor-pointer">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN AUTH GATE MODAL (LOGIN & REGISTO DE NOVO ADMIN) -->
+  <div id="admin-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs">
+    <div class="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-white animate-fadeIn">
+      
+      <!-- Auth Header -->
+      <div class="p-6 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 border-b border-slate-800 text-center relative">
+        <button onclick="closeAdminAuthModal()" class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 text-lg cursor-pointer">✕</button>
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 text-2xl font-black mb-3 shadow-lg shadow-amber-500/10">
+          🔐
+        </div>
+        <h3 class="text-xl font-black tracking-wide text-white">Painel Administrativo</h3>
+        <p class="text-xs text-slate-400 mt-1">Acesso restrito para gestão de pedidos e rotas</p>
+      </div>
+
+      <!-- Tabs: Iniciar Sessão vs Registar Novo Admin -->
+      <div class="flex border-b border-slate-800 bg-slate-950/50">
+        <button id="auth-tab-login" onclick="switchAuthTab('login')" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-amber-500 text-amber-400 cursor-pointer">
+          Iniciar Sessão
+        </button>
+        <button id="auth-tab-reg" onclick="switchAuthTab('register')" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer">
+          + Novo Admin
+        </button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+        <div id="login-error-msg" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 text-xs"></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Nome de Utilizador</label>
+          <input id="login-user" type="text" required placeholder="ex: admin" class="w-full px-3 py-2.5 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Palavra-passe</label>
+          <input id="login-pass" type="password" required placeholder="••••••••" class="w-full px-3 py-2.5 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-3 px-4 rounded-xl font-extrabold uppercase text-xs tracking-wider text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-lg shadow-orange-500/20 cursor-pointer">
+            Entrar no Painel
+          </button>
+        </div>
+
+        <!-- Quick Fill Helper for easy access -->
+        <div class="pt-2 text-center border-t border-slate-800">
+          <button type="button" onclick="fillDemoCreds()" class="text-[11px] text-amber-400/80 hover:text-amber-300 underline cursor-pointer">
+            Preencher credenciais padrão (admin / admin)
+          </button>
+        </div>
+      </form>
+
+      <!-- REGISTER NEW ADMIN FORM -->
+      <form id="admin-register-form" onsubmit="handleAdminRegister(event)" class="hidden p-6 space-y-3.5">
+        <div id="reg-error-msg" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 text-xs"></div>
+        <div id="reg-success-msg" class="hidden p-3 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-xs"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Nome Completo *</label>
+          <input id="reg-name" type="text" required placeholder="ex: Teresa Sebastião" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nome de Utilizador *</label>
+            <input id="reg-user" type="text" required placeholder="ex: teresa" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Cargo / Função *</label>
+            <select id="reg-role" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500">
+              <option value="Super Administrador">Super Administrador</option>
+              <option value="Operador de Rotas">Operador de Rotas</option>
+              <option value="Agente de Balcão">Agente de Balcão</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Palavra-passe *</label>
+            <input id="reg-pass" type="password" required placeholder="••••••••" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Confirmar Senha *</label>
+            <input id="reg-pass-confirm" type="password" required placeholder="••••••••" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="w-full py-3 px-4 rounded-xl font-extrabold uppercase text-xs tracking-wider text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-500/20 cursor-pointer">
+            Cadastrar Novo Administrador
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN PANEL (FULLSCREEN DASHBOARD) -->
+  <div id="admin-panel-container" class="hidden fixed inset-0 z-40 bg-slate-950 text-slate-100 flex flex-col overflow-hidden animate-fadeIn">
+    
+    <!-- Admin Topbar -->
+    <header class="h-16 px-4 sm:px-6 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold text-lg">
+          ⚙️
+        </div>
+        <div>
+          <h2 class="font-extrabold text-sm sm:text-base text-white">Mubula Tours • Painel de Gestão</h2>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Sessão: <b id="admin-bar-name" class="text-amber-400">Admin</b></span>
+            <span id="admin-bar-role" class="text-[11px] text-slate-500">(Super Administrador)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openRegisterAdminModal()" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 hover:bg-emerald-900/60 cursor-pointer">
+          <span>+</span> Registar Novo Admin
+        </button>
+        <button onclick="downloadSelfHtml()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 bg-slate-800 border border-slate-700 hover:text-white cursor-pointer">
+          <span>💾</span> Descarregar .HTML
+        </button>
+        <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-800/60 hover:bg-rose-900/60 cursor-pointer">
+          Sair
+        </button>
+        <button onclick="closeAdminPanel()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+          Voltar ao Mapa ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Admin Content Area -->
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
+      
+      <!-- STATS BAR (ZEROED INITIAL DASHBOARD) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span>Total de Pedidos</span>
+            <span class="text-amber-400 font-bold">📋</span>
+          </div>
+          <div id="stat-total-orders" class="text-2xl sm:text-3xl font-black text-white">0</div>
+          <span class="text-[10px] text-slate-500">Pedidos registados no sistema</span>
+        </div>
+
+        <div class="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span>Receita Acumulada</span>
+            <span class="text-emerald-400 font-bold">💰</span>
+          </div>
+          <div id="stat-total-revenue" class="text-2xl sm:text-3xl font-black text-emerald-400">0 Kz</div>
+          <span class="text-[10px] text-slate-500">Valor total de bilhetes emitidos</span>
+        </div>
+
+        <div class="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span>Rotas Interprovinciais</span>
+            <span class="text-blue-400 font-bold">🛣️</span>
+          </div>
+          <div id="stat-total-routes" class="text-2xl sm:text-3xl font-black text-blue-400">4</div>
+          <span class="text-[10px] text-slate-500">Rotas interligadas em Angola</span>
+        </div>
+
+        <div class="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span>Províncias Cobertas</span>
+            <span class="text-purple-400 font-bold">🇦🇴</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-purple-400">18</div>
+          <span class="text-[10px] text-slate-500">100% território nacional</span>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <div class="flex border-b border-slate-800 gap-2 sm:gap-6 overflow-x-auto custom-scrollbar">
+        <button id="tab-btn-pedidos" onclick="switchAdminTab('pedidos')" class="pb-3 px-2 text-sm font-bold border-b-2 border-amber-500 text-amber-400 cursor-pointer whitespace-nowrap">
+          📋 Pedidos Feitos (<span id="tab-orders-count">0</span>)
+        </button>
+        <button id="tab-btn-rotas" onclick="switchAdminTab('rotas')" class="pb-3 px-2 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap">
+          🛣️ Adicionar & Gerir Rotas
+        </button>
+        <button id="tab-btn-transportadoras" onclick="switchAdminTab('transportadoras')" class="pb-3 px-2 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap">
+          🚌 Transportadoras & Tarifas
+        </button>
+        <button id="tab-btn-provincias" onclick="switchAdminTab('provincias')" class="pb-3 px-2 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap">
+          📍 Províncias de Angola
+        </button>
+        <button id="tab-btn-administradores" onclick="switchAdminTab('administradores')" class="pb-3 px-2 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap">
+          👥 Administradores
+        </button>
+      </div>
+
+      <!-- TAB 1: PEDIDOS FEITOS (RESERVAS) -->
+      <div id="admin-tab-pedidos" class="space-y-4">
+        
+        <!-- Controls: Search, Filter, New Counter Booking -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+          <div class="flex-1 flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 min-w-[200px]">
+              <input id="orders-search" oninput="renderOrdersTable()" type="text" placeholder="Pesquisar por bilhete, passageiro, B.I. ou rota..." class="w-full pl-9 pr-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+              <span class="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
+            </div>
+
+            <select id="orders-filter-status" onchange="renderOrdersTable()" class="px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500">
+              <option value="todos">Todos os Estados</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="pendente">Pendente</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+
+            <select id="orders-filter-company" onchange="renderOrdersTable()" class="px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500">
+              <option value="todas">Todas as Transportadoras</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="openManualBookingModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 flex items-center gap-1.5 shadow-md shadow-orange-500/20 cursor-pointer">
+              <span>+</span> Novo Pedido de Balcão
+            </button>
+            <button onclick="exportOrdersCSV()" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-1 cursor-pointer">
+              <span>📥</span> CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Orders Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950/70 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-800">
+                <tr>
+                  <th class="p-3.5">Bilhete</th>
+                  <th class="p-3.5">Passageiro</th>
+                  <th class="p-3.5">Percurso</th>
+                  <th class="p-3.5">Operadora</th>
+                  <th class="p-3.5">Data / Hora</th>
+                  <th class="p-3.5">Assento</th>
+                  <th class="p-3.5">Preço</th>
+                  <th class="p-3.5">Estado</th>
+                  <th class="p-3.5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="orders-tbody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+
+          <!-- Empty State -->
+          <div id="orders-empty-state" class="p-12 text-center text-slate-400 space-y-2">
+            <div class="text-4xl mb-2">📭</div>
+            <h4 class="font-bold text-white text-base">Nenhum Pedido Registado Ainda</h4>
+            <p class="text-xs max-w-md mx-auto text-slate-500">
+              O dashboard inicia limpo como solicitado. Novos bilhetes reservados por passageiros ou criados manualmente no balcão aparecerão aqui em tempo real.
+            </p>
+            <button onclick="openManualBookingModal()" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 cursor-pointer">
+              + Registar Pedido no Balcão
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ADICIONAR & GERIR ROTAS -->
+      <div id="admin-tab-rotas" class="hidden space-y-6">
+        
+        <!-- Form to Add New Route -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-800 pb-3 flex items-center justify-between">
+            <div>
+              <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                <span>➕</span> Adicionar Nova Rota Interprovincial
+              </h3>
+              <p class="text-xs text-slate-400">Cadastre um novo itinerário com distância, preços e operadoras autorizadas</p>
+            </div>
+            <button type="button" onclick="autoCalculateRouteFields()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 cursor-pointer">
+              ⚡ Calcular Distância Automática
+            </button>
+          </div>
+
+          <form id="new-route-form" onsubmit="handleCreateNewRoute(event)" class="space-y-4">
+            <div id="route-form-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Província de Partida (Origem) *</label>
+                <select id="new-route-origin" onchange="autoCalculateRouteFields()" class="w-full px-3 py-2.5 text-xs sm:text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Província de Destino *</label>
+                <select id="new-route-dest" onchange="autoCalculateRouteFields()" class="w-full px-3 py-2.5 text-xs sm:text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Distância Rodoviária (km) *</label>
+                <input id="new-route-km" type="number" required min="10" max="3000" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Duração Estimada (horas) *</label>
+                <input id="new-route-hours" type="number" step="0.5" required min="0.5" max="48" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Preço Base Sugerido (Kz) *</label>
+                <input id="new-route-price" type="number" required min="1000" step="500" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+              </div>
+            </div>
+
+            <!-- Operating Companies Checkboxes -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Transportadoras que Operam a Rota</label>
+              <div id="new-route-companies-checks" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Horários de Partida (separados por vírgula)</label>
+                <input id="new-route-times" type="text" placeholder="06:00, 08:30, 14:00" value="06:00, 08:30, 14:00" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Frequência</label>
+                <select id="new-route-freq" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500">
+                  <option value="Todos os dias">Todos os dias</option>
+                  <option value="Dias úteis (Segunda a Sexta)">Dias úteis (Segunda a Sexta)</option>
+                  <option value="Fins de semana">Fins de semana</option>
+                  <option value="3 vezes por semana">3 vezes por semana</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Observações da Rota / Paragens</label>
+              <input id="new-route-notes" type="text" placeholder="ex: Paragem em Dondo e Ndalatando para pequeno almoço" class="w-full px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+            </div>
+
+            <div class="pt-2 flex justify-end">
+              <button type="submit" class="px-6 py-2.5 rounded-xl font-extrabold uppercase text-xs tracking-wider text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-lg shadow-orange-500/20 cursor-pointer">
+                Gravar Nova Rota
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Existing Routes List -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-white text-sm">Rotas Registadas no Sistema</h4>
+            <span id="admin-routes-count" class="text-xs text-slate-400">4 rotas</span>
+          </div>
+
+          <div id="admin-routes-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TRANSPORTADORAS & TARIFAS -->
+      <div id="admin-tab-transportadoras" class="hidden space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h3 class="font-extrabold text-white text-base">Transportadoras Interprovinciais & Tarifas</h3>
+          <p class="text-xs text-slate-400">Configure o custo por quilómetro (Kz/km) e o estado operacional de cada empresa</p>
+        </div>
+        <div id="admin-companies-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- TAB 4: PROVÍNCIAS & TERMINAIS -->
+      <div id="admin-tab-provincias" class="hidden space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h3 class="font-extrabold text-white text-base">18 Províncias de Angola e Terminais Rodoviários</h3>
+          <p class="text-xs text-slate-400">Terminais interprovinciais configurados no mapa</p>
+        </div>
+        <div id="admin-provinces-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
+      </div>
+
+      <!-- TAB 5: ADMINISTRADORES -->
+      <div id="admin-tab-administradores" class="hidden space-y-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 class="font-extrabold text-white text-base">Cadastrar Novo Administrador</h3>
+          <p class="text-xs text-slate-400">Crie novas contas de acesso para operadores e supervisores</p>
+          
+          <div id="inline-admin-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+          <form onsubmit="submitInlineAdmin(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
+              <input id="inline-adm-name" type="text" required placeholder="Nome do Admin" class="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Utilizador</label>
+              <input id="inline-adm-user" type="text" required placeholder="utilizador" class="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Função</label>
+              <select id="inline-adm-role" class="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500">
+                <option value="Super Administrador">Super Administrador</option>
+                <option value="Operador de Rotas">Operador de Rotas</option>
+                <option value="Agente de Balcão">Agente de Balcão</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Senha</label>
+              <input id="inline-adm-pass" type="password" required placeholder="••••••••" class="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div class="sm:col-span-4 flex justify-end pt-1">
+              <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer">
+                + Adicionar Administrador
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <h4 class="font-bold text-white text-sm">Administradores Registados</h4>
+          <div id="admins-list-container" class="divide-y divide-slate-800"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MANUAL BOOKING MODAL (NOVO PEDIDO DE BALCÃO) -->
+  <div id="manual-booking-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs">
+    <div class="relative w-full max-w-lg bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-fadeIn">
+      <div class="bg-slate-900 text-white p-5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🎟️</span>
+          <h3 class="font-black text-base">Novo Pedido no Balcão</h3>
+        </div>
+        <button onclick="closeManualBookingModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white text-xl cursor-pointer">✕</button>
+      </div>
+
+      <form onsubmit="handleManualBookingSubmit(event)" class="p-6 space-y-3.5 max-h-[80vh] overflow-y-auto custom-scrollbar">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nome do Passageiro *</label>
+          <input id="manual-name" type="text" required placeholder="Nome e Sobrenome" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do B.I. *</label>
+            <input id="manual-doc" type="text" required placeholder="000000000LA000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl uppercase focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Telefone *</label>
+            <input id="manual-phone" type="tel" required placeholder="923 000 000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Origem *</label>
+            <select id="manual-origin" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Destino *</label>
+            <select id="manual-dest" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Operadora *</label>
+            <select id="manual-company" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Preço Total (Kz) *</label>
+            <input id="manual-price" type="number" required placeholder="14000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Data</label>
+            <input id="manual-date" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Horário</label>
+            <input id="manual-time" type="text" value="07:30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeManualBookingModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs font-extrabold uppercase text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-md cursor-pointer">
+            Emitir Bilhete Balcão
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APPLICATION CODE -->
+  <script>
+    // DATA DEFINITIONS
+    const INITIAL_PROVINCES = [
+      { id: 'luanda', name: 'Luanda', code: 'LA', lat: -8.8383, lng: 13.2344, terminalName: 'Terminal Rodoviário da Gamek / Viana' },
+      { id: 'benguela', name: 'Benguela', code: 'BG', lat: -12.5763, lng: 13.4055, terminalName: 'Terminal Central do Lobito / Benguela' },
+      { id: 'huambo', name: 'Huambo', code: 'HB', lat: -12.7761, lng: 15.7392, terminalName: 'Terminal Interprovincial do Huambo' },
+      { id: 'huila', name: 'Huíla', code: 'HL', lat: -14.9172, lng: 13.5456, terminalName: 'Terminal Rodoviário do Lubango' },
+      { id: 'malanje', name: 'Malanje', code: 'ML', lat: -9.5404, lng: 16.3410, terminalName: 'Terminal Central de Malanje' },
+      { id: 'namibe', name: 'Namibe', code: 'NB', lat: -15.1961, lng: 12.1522, terminalName: 'Terminal 5 de Abril - Moçâmedes' },
+      { id: 'uige', name: 'Uíge', code: 'UI', lat: -7.6086, lng: 15.0614, terminalName: 'Terminal Rodoviário do Candombe' },
+      { id: 'cabinda', name: 'Cabinda', code: 'CB', lat: -5.5500, lng: 12.2000, terminalName: 'Terminal Marítimo e Rodoviário de Cabinda' },
+      { id: 'cuanza-sul', name: 'Cuanza Sul', code: 'CS', lat: -11.2061, lng: 13.8437, terminalName: 'Terminal de Passageiros do Sumbe' },
+      { id: 'cuanza-norte', name: 'Cuanza Norte', code: 'CN', lat: -9.2975, lng: 14.9114, terminalName: 'Terminal de Ndalatando' },
+      { id: 'zaire', name: 'Zaire', code: 'ZR', lat: -6.2678, lng: 14.2406, terminalName: 'Terminal de Mbanza Kongo' },
+      { id: 'bie', name: 'Bié', code: 'BE', lat: -12.3833, lng: 16.9333, terminalName: 'Terminal Central do Cuito' },
+      { id: 'moxico', name: 'Moxico', code: 'MX', lat: -11.7833, lng: 19.9167, terminalName: 'Terminal de Passageiros do Luena' },
+      { id: 'lunda-norte', name: 'Lunda Norte', code: 'LN', lat: -8.4167, lng: 20.5833, terminalName: 'Terminal de Dundo' },
+      { id: 'lunda-sul', name: 'Lunda Sul', code: 'LS', lat: -9.6608, lng: 20.3917, terminalName: 'Terminal Rodoviário de Saurimo' },
+      { id: 'cuando-cubango', name: 'Cuando Cubango', code: 'CC', lat: -14.6586, lng: 17.6910, terminalName: 'Terminal de Menongue' },
+      { id: 'cunene', name: 'Cunene', code: 'CN', lat: -17.0667, lng: 15.7333, terminalName: 'Terminal de Ondjiva' },
+      { id: 'bengo', name: 'Bengo', code: 'BO', lat: -8.5786, lng: 13.6644, terminalName: 'Terminal Rodoviário do Caxito' }
+    ];
+
+    const INITIAL_COMPANIES = [
+      { id: 'macon', name: 'MACON', rate: 18, distanceFactor: 1.0, durationFactor: 1.0, tag: 'Líder Nacional', description: 'Frota moderna, Wi-Fi a bordo e ar condicionado.', isActive: true },
+      { id: 'ango-real', name: 'ANGO-REAL', rate: 16, distanceFactor: 1.0, durationFactor: 1.05, tag: 'Conforto', description: 'Linha executiva, lanche e bancos reclináveis.', isActive: true },
+      { id: 'rosalina', name: 'ROSALINA EXPRESSO', rate: 17, distanceFactor: 1.0, durationFactor: 1.02, tag: 'Semi-Leito', description: 'Autocarros panorâmicos e tomadas USB.', isActive: true },
+      { id: 'huila-express', name: 'HUÍLA EXPRESSO', rate: 15, distanceFactor: 1.02, durationFactor: 1.08, tag: 'Económico', description: 'Excelente custo-benefício e bagagem extra.', isActive: true },
+      { id: 'tcul', name: 'TCUL INTERPROVINCIAL', rate: 13, distanceFactor: 1.0, durationFactor: 1.15, tag: 'Público', description: 'Tarifa acessível e segurança reforçada.', isActive: true },
+      { id: 'sgo', name: 'SGO EXPRESSO', rate: 16.5, distanceFactor: 1.0, durationFactor: 1.04, tag: 'Pontual', description: 'Partidas com rigor no horário.', isActive: true },
+      { id: 'tura', name: 'TURA', rate: 14, distanceFactor: 1.05, durationFactor: 1.1, tag: 'Popular', description: 'Conexões para todas as sedes provinciais.', isActive: true }
+    ];
+
+    const INITIAL_ROUTES = [
+      {
+        id: 'r-la-bg',
+        originId: 'luanda',
+        originName: 'Luanda',
+        destinationId: 'benguela',
+        destinationName: 'Benguela',
+        distanceKm: 540,
+        estimatedHours: 8.5,
+        basePriceKz: 14000,
+        operatingCompanies: ['macon', 'ango-real', 'rosalina', 'sgo'],
+        departureTimes: ['06:00', '07:30', '13:00', '20:30'],
+        frequency: 'Todos os dias',
+        notes: 'Rota pela Estrada Nacional EN-100 litoral.',
+        isActive: true
+      },
+      {
+        id: 'r-la-hb',
+        originId: 'luanda',
+        originName: 'Luanda',
+        destinationId: 'huambo',
+        destinationName: 'Huambo',
+        distanceKm: 600,
+        estimatedHours: 9.5,
+        basePriceKz: 15500,
+        operatingCompanies: ['macon', 'ango-real', 'huila-express', 'tura'],
+        departureTimes: ['05:30', '07:00', '14:00', '21:00'],
+        frequency: 'Todos os dias',
+        notes: 'Ligação pela EN-120 com passagem por Waku Kungo.',
+        isActive: true
+      },
+      {
+        id: 'r-la-ml',
+        originId: 'luanda',
+        originName: 'Luanda',
+        destinationId: 'malanje',
+        destinationName: 'Malanje',
+        distanceKm: 380,
+        estimatedHours: 6.0,
+        basePriceKz: 9500,
+        operatingCompanies: ['macon', 'tcul', 'sgo'],
+        departureTimes: ['06:30', '10:00', '15:30'],
+        frequency: 'Todos os dias',
+        notes: 'Rota via Catete e Ndalatando.',
+        isActive: true
+      },
+      {
+        id: 'r-hb-hl',
+        originId: 'huambo',
+        originName: 'Huambo',
+        destinationId: 'huila',
+        destinationName: 'Huíla',
+        distanceKm: 330,
+        estimatedHours: 5.0,
+        basePriceKz: 8250,
+        operatingCompanies: ['macon', 'huila-express', 'tura'],
+        departureTimes: ['07:00', '12:30', '16:00'],
+        frequency: 'Todos os dias',
+        notes: 'Ligação do Planalto ao Lubango.',
+        isActive: true
+      }
+    ];
+
+    // STORAGE HELPERS (CLEAN ZEROED DASHBOARD)
+    function getStoredProvinces() {
+      try {
+        const d = localStorage.getItem('mubula_provinces');
+        if (d) {
+          const parsed = JSON.parse(d);
+          if (Array.isArray(parsed) && parsed.length >= 18) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao ler províncias:', e);
+      }
+      localStorage.setItem('mubula_provinces', JSON.stringify(INITIAL_PROVINCES));
+      return INITIAL_PROVINCES;
+    }
+    function getStoredCompanies() {
+      const d = localStorage.getItem('mubula_companies');
+      return d ? JSON.parse(d) : INITIAL_COMPANIES;
+    }
+    function saveCompanies(c) {
+      localStorage.setItem('mubula_companies', JSON.stringify(c));
+    }
+    function getStoredRoutes() {
+      const d = localStorage.getItem('mubula_routes');
+      return d ? JSON.parse(d) : INITIAL_ROUTES;
+    }
+    function saveRoutes(r) {
+      localStorage.setItem('mubula_routes', JSON.stringify(r));
+    }
+    // Starts zeroed as requested: "zera o dashboard de adm, só add conteúdo novo"
+    function getStoredBookings() {
+      const d = localStorage.getItem('mubula_bookings');
+      return d ? JSON.parse(d) : [];
+    }
+    function saveBookings(b) {
+      localStorage.setItem('mubula_bookings', JSON.stringify(b));
+      updateOrdersCountBadge();
+    }
+    function getStoredAdmins() {
+      const d = localStorage.getItem('mubula_admins');
+      if (d) return JSON.parse(d);
+      const initial = [{
+        id: 'adm-1',
+        name: 'Administrador Geral',
+        username: 'admin',
+        password: 'admin',
+        role: 'Super Administrador',
+        createdAt: new Date().toISOString()
+      }];
+      localStorage.setItem('mubula_admins', JSON.stringify(initial));
+      return initial;
+    }
+    function saveAdmins(a) {
+      localStorage.setItem('mubula_admins', JSON.stringify(a));
+    }
+    function getCurrentAdmin() {
+      const d = localStorage.getItem('mubula_current_admin');
+      return d ? JSON.parse(d) : null;
+    }
+    function setCurrentAdmin(adm) {
+      if (adm) localStorage.setItem('mubula_current_admin', JSON.stringify(adm));
+      else localStorage.removeItem('mubula_current_admin');
+    }
+
+    // STATE VARIABLES
+    let map = null;
+    let mapMarkers = [];
+    let currentPolyline = null;
+    let provinces = getStoredProvinces();
+    let companies = getStoredCompanies();
+    let routes = getStoredRoutes();
+    let bookings = getStoredBookings();
+    let admins = getStoredAdmins();
+    let currentAdmin = getCurrentAdmin();
+    let activeRouteResult = null;
+    let selectedCompanyForBooking = null;
+
+    // INITIALIZATION ON WINDOW LOAD
+    window.addEventListener('load', () => {
+      // Fade out splash
+      setTimeout(() => {
+        skipSplash();
+      }, 1400);
+
+      initLeafletMap();
+      populateSelects();
+      renderPopularChips();
+      updateOrdersCountBadge();
+
+      // Set tomorrow's date by default
+      const tom = new Date();
+      tom.setDate(tom.getDate() + 1);
+      const tomStr = tom.toISOString().split('T')[0];
+      if (document.getElementById('pass-date')) document.getElementById('pass-date').value = tomStr;
+      if (document.getElementById('manual-date')) document.getElementById('manual-date').value = tomStr;
+    });
+
+    function skipSplash() {
+      const s = document.getElementById('splash-screen');
+      if (s) {
+        s.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => {
+          s.remove();
+          if (map) map.invalidateSize();
+        }, 500);
+      }
+    }
+
+    // LEAFLET MAP INITIALIZATION (Zero web worker errors!)
+    function initLeafletMap() {
+      if (typeof L === 'undefined') {
+        console.error('Leaflet não carregado');
+        return;
+      }
+      // Center of Angola
+      map = L.map('map', {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([-12.35, 17.5], 6);
+
+      // OpenStreetMap Tiles
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18,
+        minZoom: 4
+      }).addTo(map);
+
+      // Zoom Control
+      L.control.zoom({ position: 'bottom-right' }).addTo(map);
+
+      // Render Province Markers with clear labels
+      renderProvincePins();
+
+      // Invalidate size to ensure full tile & marker rendering
+      setTimeout(() => { if (map) map.invalidateSize(); }, 200);
+      setTimeout(() => { if (map) map.invalidateSize(); }, 700);
+      setTimeout(() => { if (map) map.invalidateSize(); }, 1800);
+    }
+
+    function renderProvincePins() {
+      if (!map) return;
+      // Clear old pins if any
+      mapMarkers.forEach(m => map.removeLayer(m));
+      mapMarkers = [];
+
+      const oSel = document.getElementById('origin-select');
+      const dSel = document.getElementById('destination-select');
+      const curOrig = oSel ? oSel.value : null;
+      const curDest = dSel ? dSel.value : null;
+
+      provinces.forEach(p => {
+        const isOrig = curOrig === p.id;
+        const isDest = curDest === p.id;
+        const isActive = isOrig || isDest;
+
+        const badgeClass = isOrig ? 'is-origin' : isDest ? 'is-dest' : '';
+        const tipClass = isOrig ? 'is-origin' : isDest ? 'is-dest' : '';
+
+        const iconHtml = `
+          <div id="pin-${p.id}" class="province-marker-wrapper ${isActive ? 'is-active' : ''}">
+            <div class="province-pin-badge ${badgeClass}">
+              <span class="province-pin-dot"></span>
+              <span>${p.name}</span>
+              <span class="text-[9px] opacity-75 font-mono">(${p.code})</span>
+            </div>
+            <div class="province-pin-tip ${tipClass}"></div>
+          </div>
+        `;
+
+        const customIcon = L.divIcon({
+          className: 'custom-leaflet-marker',
+          html: iconHtml,
+          iconSize: [120, 34],
+          iconAnchor: [60, 34]
+        });
+
+        const marker = L.marker([p.lat, p.lng], { icon: customIcon }).addTo(map);
+
+        marker.on('click', () => {
+          selectProvinceOnMap(p.id);
+        });
+
+        marker.bindPopup(`
+          <div style="font-family:sans-serif;padding:6px;min-width:180px;">
+            <div style="font-size:14px;font-weight:800;color:#f97316;">${p.name} (${p.code})</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">📍 ${p.terminalName || 'Terminal Rodoviário'}</div>
+            <div style="display:flex;gap:6px;margin-top:8px;">
+              <button onclick="setAsOrigin('${p.id}')" style="flex:1;background:#ea580c;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
+                Partida
+              </button>
+              <button onclick="setAsDestination('${p.id}')" style="flex:1;background:#2563eb;color:#fff;border:none;padding:5px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
+                Destino
+              </button>
+            </div>
+          </div>
+        `);
+
+        mapMarkers.push(marker);
+      });
+    }
+
+    function setAsOrigin(pId) {
+      const oSel = document.getElementById('origin-select');
+      if (oSel) oSel.value = pId;
+      if (map) map.closePopup();
+      renderProvincePins();
+      resetRouteResults();
+      const drawer = document.getElementById('passenger-drawer');
+      if (drawer && drawer.classList.contains('-translate-x-full')) toggleSidePanel();
+    }
+
+    function setAsDestination(pId) {
+      const dSel = document.getElementById('destination-select');
+      if (dSel) dSel.value = pId;
+      if (map) map.closePopup();
+      renderProvincePins();
+      resetRouteResults();
+      const drawer = document.getElementById('passenger-drawer');
+      if (drawer && drawer.classList.contains('-translate-x-full')) toggleSidePanel();
+    }
+
+    function selectProvinceOnMap(pId) {
+      const p = provinces.find(x => x.id === pId);
+      if (!p) return;
+      const oSel = document.getElementById('origin-select');
+      const dSel = document.getElementById('destination-select');
+
+      if (!oSel.value || oSel.value === pId) {
+        oSel.value = pId;
+      } else {
+        dSel.value = pId;
+      }
+
+      renderProvincePins();
+
+      // Open passenger drawer if closed
+      const drawer = document.getElementById('passenger-drawer');
+      if (drawer && drawer.classList.contains('-translate-x-full')) {
+        toggleSidePanel();
+      }
+    }
+
+    function toggleSidePanel() {
+      const drawer = document.getElementById('passenger-drawer');
+      const toggle = document.getElementById('menu-toggle');
+      drawer.classList.toggle('-translate-x-full');
+      toggle.innerText = drawer.classList.contains('-translate-x-full') ? '☰' : '✕';
+      if (map) setTimeout(() => map.invalidateSize(), 300);
+    }
+
+    function swapRouteProvinces() {
+      const o = document.getElementById('origin-select');
+      const d = document.getElementById('destination-select');
+      const temp = o.value;
+      o.value = d.value;
+      d.value = temp;
+      renderProvincePins();
+      resetRouteResults();
+    }
+
+    function populateSelects() {
+      provinces = getStoredProvinces();
+      const oSel = document.getElementById('origin-select');
+      const dSel = document.getElementById('destination-select');
+      const newOrig = document.getElementById('new-route-origin');
+      const newDest = document.getElementById('new-route-dest');
+      const manOrig = document.getElementById('manual-origin');
+      const manDest = document.getElementById('manual-dest');
+      const manComp = document.getElementById('manual-company');
+      const filterComp = document.getElementById('orders-filter-company');
+
+      [oSel, dSel, newOrig, newDest, manOrig, manDest].forEach(sel => {
+        if (!sel) return;
+        sel.innerHTML = '';
+      });
+
+      provinces.forEach(p => {
+        [oSel, dSel, newOrig, newDest, manOrig, manDest].forEach(sel => {
+          if (!sel) return;
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.name} (${p.code})`;
+          sel.appendChild(opt);
+        });
+      });
+
+      if (oSel) oSel.value = 'luanda';
+      if (dSel) dSel.value = 'benguela';
+      if (newOrig) newOrig.value = 'luanda';
+      if (newDest) newDest.value = 'huambo';
+
+      // Companies selects
+      if (manComp) {
+        manComp.innerHTML = '';
+        companies.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          manComp.appendChild(opt);
+        });
+      }
+      if (filterComp) {
+        filterComp.innerHTML = '<option value="todas">Todas as Transportadoras</option>';
+        companies.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.name;
+          opt.textContent = c.name;
+          filterComp.appendChild(opt);
+        });
+      }
+
+      // Route companies checkboxes
+      const checksCont = document.getElementById('new-route-companies-checks');
+      if (checksCont) {
+        checksCont.innerHTML = '';
+        companies.forEach(c => {
+          const lbl = document.createElement('label');
+          lbl.className = 'flex items-center gap-2 p-2 bg-slate-800 rounded-xl text-xs text-slate-200 cursor-pointer hover:bg-slate-700/80';
+          lbl.innerHTML = `
+            <input type="checkbox" name="route-company-check" value="${c.id}" class="rounded text-amber-500 focus:ring-0" checked>
+            <span>${c.name}</span>
+          `;
+          checksCont.appendChild(lbl);
+        });
+      }
+    }
+
+    function renderPopularChips() {
+      const cont = document.getElementById('popular-chips');
+      if (!cont) return;
+      cont.innerHTML = '';
+      provinces.forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 rounded-lg transition-colors border border-slate-200/60 cursor-pointer whitespace-nowrap';
+        b.textContent = p.name;
+        b.onclick = () => {
+          const o = document.getElementById('origin-select');
+          const d = document.getElementById('destination-select');
+          if (!o.value || o.value === p.id) o.value = p.id;
+          else if (o.value !== p.id) d.value = p.id;
+          renderProvincePins();
+          resetRouteResults();
+        };
+        cont.appendChild(b);
+      });
+    }
+
+    function onOriginSelectChange() {
+      resetRouteResults();
+      renderProvincePins();
+    }
+    function onDestinationSelectChange() {
+      resetRouteResults();
+      renderProvincePins();
+    }
+    function resetRouteResults() {
+      activeRouteResult = null;
+      document.getElementById('route-info-box').classList.add('hidden');
+      document.getElementById('company-offers-section').classList.add('hidden');
+      if (currentPolyline) {
+        map.removeLayer(currentPolyline);
+        currentPolyline = null;
+      }
+    }
+
+    // HAVERSINE DISTANCE
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.asin(Math.sqrt(a));
+    }
+
+    function formatKz(val) {
+      return Math.round(val).toLocaleString('pt-AO') + ' Kz';
+    }
+
+    // ROUTE CALCULATION WITH OSRM & FALLBACK
+    async function calcularRota() {
+      const origId = document.getElementById('origin-select').value;
+      const destId = document.getElementById('destination-select').value;
+
+      if (!origId || !destId) {
+        alert('Por favor, selecione a província de partida e de destino.');
+        return;
+      }
+      if (origId === destId) {
+        alert('A província de origem e de destino não podem ser iguais.');
+        return;
+      }
+
+      const orig = provinces.find(p => p.id === origId);
+      const dest = provinces.find(p => p.id === destId);
+      const btn = document.getElementById('btn-calc-route');
+      btn.innerText = 'Calculando melhor rota...';
+      btn.disabled = true;
+
+      let latlngs = [];
+      let distanceKm = 0;
+      let durationHours = 0;
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${orig.lng},${orig.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.routes && data.routes.length > 0) {
+          // OSRM returns coordinates as [lng, lat], Leaflet needs [lat, lng]
+          latlngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          distanceKm = data.routes[0].distance / 1000;
+          durationHours = data.routes[0].duration / 3600;
+        } else {
+          throw new Error('OSRM sem rotas');
+        }
+      } catch (e) {
+        const straight = haversine(orig.lat, orig.lng, dest.lat, dest.lng);
+        distanceKm = straight * 1.25;
+        durationHours = distanceKm / 68;
+        latlngs = [[orig.lat, orig.lng], [dest.lat, dest.lng]];
+      }
+
+      btn.innerText = 'Calcular Rota e Comparar Preços';
+      btn.disabled = false;
+
+      activeRouteResult = { origin: orig, dest: dest, distanceKm, durationHours, latlngs };
+
+      // Draw polyline on Leaflet
+      if (currentPolyline) {
+        map.removeLayer(currentPolyline);
+      }
+      currentPolyline = L.polyline(latlngs, {
+        color: '#ea580c',
+        weight: 5,
+        opacity: 0.9,
+        lineJoin: 'round'
+      }).addTo(map);
+
+      map.fitBounds(currentPolyline.getBounds(), { padding: [60, 60] });
+
+      // Highlight active pins
+      document.querySelectorAll('.pin-circle').forEach(el => el.classList.remove('active-pin'));
+      const p1 = document.getElementById(`pin-${orig.id}`);
+      const p2 = document.getElementById(`pin-${dest.id}`);
+      if (p1) p1.classList.add('active-pin');
+      if (p2) p2.classList.add('active-pin');
+
+      // Update Info Box
+      document.getElementById('route-title').innerText = `${orig.name} ➔ ${dest.name}`;
+      document.getElementById('route-dist').innerText = `${distanceKm.toFixed(0)} km`;
+      document.getElementById('route-dur').innerText = `${durationHours.toFixed(1)} horas`;
+      document.getElementById('route-info-box').classList.remove('hidden');
+
+      renderOffers();
+    }
+
+    function renderOffers() {
+      if (!activeRouteResult) return;
+      const list = document.getElementById('company-offers-list');
+      list.innerHTML = '';
+
+      const offers = companies
+        .filter(c => c.isActive)
+        .map(c => {
+          const d = activeRouteResult.distanceKm * c.distanceFactor;
+          const dur = activeRouteResult.durationHours * c.durationFactor;
+          const total = Math.round(d * c.rate);
+          return { company: c, distance: d, duration: dur, total };
+        });
+
+      offers.forEach(off => {
+        const c = off.company;
+        const card = document.createElement('div');
+        card.className = 'p-3.5 bg-slate-50 hover:bg-amber-50/60 rounded-xl border border-slate-200 transition-all text-xs text-slate-800 space-y-2';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-slate-900 text-sm">${c.name}</span>
+              ${c.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${c.tag}</span>` : ''}
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-500 block">Tarifa:</span>
+              <span class="font-black text-amber-700 text-base">${formatKz(off.total)}</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-tight">${c.description}</p>
+          <div class="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[11px] text-slate-600">
+            <span>⏱️ ${off.duration.toFixed(1)}h de viagem</span>
+            <button onclick="openBookingModal('${c.id}')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-sm cursor-pointer">
+              Reservar Bilhete ➔
+            </button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+
+      document.getElementById('company-offers-section').classList.remove('hidden');
+    }
+
+    // BOOKING MODAL
+    function openBookingModal(companyId) {
+      if (!activeRouteResult) return;
+      selectedCompanyForBooking = companies.find(c => c.id === companyId);
+      if (!selectedCompanyForBooking) return;
+
+      document.getElementById('booking-modal-company').innerText = `Operadora: ${selectedCompanyForBooking.name} • ${selectedCompanyForBooking.tag || 'Interprovincial'}`;
+
+      const d = activeRouteResult.distanceKm * selectedCompanyForBooking.distanceFactor;
+      const dur = activeRouteResult.durationHours * selectedCompanyForBooking.durationFactor;
+      const total = Math.round(d * selectedCompanyForBooking.rate);
+
+      document.getElementById('booking-route-summary').innerHTML = `
+        <div class="font-bold text-slate-900">
+          Rota: <span class="text-amber-800">${activeRouteResult.origin.name} ➔ ${activeRouteResult.dest.name}</span>
+        </div>
+        <div class="text-slate-600">
+          ${d.toFixed(0)} km • Aprox. ${dur.toFixed(1)}h • ${selectedCompanyForBooking.rate} Kz/km
+        </div>
+      `;
+
+      updateBookingTotalDisplay();
+      document.getElementById('booking-modal').classList.remove('hidden');
+    }
+
+    function closeBookingModal() {
+      document.getElementById('booking-modal').classList.add('hidden');
+    }
+
+    function updateBookingTotalDisplay() {
+      if (!activeRouteResult || !selectedCompanyForBooking) return;
+      const count = parseInt(document.getElementById('pass-count').value || '1');
+      const d = activeRouteResult.distanceKm * selectedCompanyForBooking.distanceFactor;
+      const unit = Math.round(d * selectedCompanyForBooking.rate);
+      const total = unit * count;
+      document.getElementById('booking-modal-total-price').innerText = formatKz(total);
+    }
+
+    function submitBooking(e) {
+      e.preventDefault();
+      if (!activeRouteResult || !selectedCompanyForBooking) return;
+
+      const name = document.getElementById('pass-name').value.trim();
+      const doc = document.getElementById('pass-doc').value.trim();
+      const phone = document.getElementById('pass-phone').value.trim();
+      const email = document.getElementById('pass-email').value.trim();
+      const date = document.getElementById('pass-date').value;
+      const time = document.getElementById('pass-time').value;
+      const seat = document.getElementById('pass-seat').value;
+      const payment = document.getElementById('pass-payment').value;
+      const count = parseInt(document.getElementById('pass-count').value || '1');
+
+      const d = activeRouteResult.distanceKm * selectedCompanyForBooking.distanceFactor;
+      const dur = activeRouteResult.durationHours * selectedCompanyForBooking.durationFactor;
+      const totalPrice = Math.round(d * selectedCompanyForBooking.rate) * count;
+
+      const ticketNum = `MUB-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const booking = {
+        id: 'book-' + Date.now(),
+        ticketNumber: ticketNum,
+        passengerName: name,
+        passengerDocument: doc,
+        passengerPhone: phone,
+        passengerEmail: email,
+        origin: activeRouteResult.origin.name,
+        destination: activeRouteResult.dest.name,
+        companyName: selectedCompanyForBooking.name,
+        companyId: selectedCompanyForBooking.id,
+        travelDate: date,
+        travelTime: time,
+        seatNumber: seat,
+        distanceKm: d,
+        estimatedHours: dur,
+        totalPriceKz: totalPrice,
+        status: 'confirmado',
+        paymentMethod: payment,
+        createdAt: new Date().toISOString()
+      };
+
+      bookings.unshift(booking);
+      saveBookings(bookings);
+
+      closeBookingModal();
+      showVoucher(booking);
+    }
+
+    function showVoucher(b) {
+      document.getElementById('voucher-number').innerText = b.ticketNumber;
+      document.getElementById('voucher-company').innerText = `Operadora: ${b.companyName}`;
+      document.getElementById('voucher-origin').innerText = b.origin;
+      document.getElementById('voucher-dest').innerText = b.destination;
+      document.getElementById('voucher-date').innerText = b.travelDate;
+      document.getElementById('voucher-time').innerText = b.travelTime;
+      document.getElementById('voucher-seat').innerText = b.seatNumber;
+      document.getElementById('voucher-dur').innerText = `${b.estimatedHours ? b.estimatedHours.toFixed(1) : '8.0'}h`;
+      document.getElementById('voucher-passenger').innerText = b.passengerName;
+      document.getElementById('voucher-doc').innerText = `Doc: ${b.passengerDocument}`;
+      document.getElementById('voucher-phone').innerText = b.passengerPhone;
+      document.getElementById('voucher-payment').innerText = b.paymentMethod === 'multicaixa_express' ? 'Multicaixa Express' : b.paymentMethod === 'transferencia' ? 'Transferência Bancária' : 'Balcão';
+      document.getElementById('voucher-price').innerText = formatKz(b.totalPriceKz);
+
+      document.getElementById('voucher-modal').classList.remove('hidden');
+    }
+
+    function closeVoucherModal() {
+      document.getElementById('voucher-modal').classList.add('hidden');
+    }
+
+    function updateOrdersCountBadge() {
+      const b = getStoredBookings();
+      const el = document.getElementById('header-orders-badge');
+      if (el) el.innerText = b.length;
+      const tabCount = document.getElementById('tab-orders-count');
+      if (tabCount) tabCount.innerText = b.length;
+    }
+
+    // ADMIN AUTH GATE (LOGIN & REGISTO DE NOVO ADMIN)
+    function openAdminGate() {
+      currentAdmin = getCurrentAdmin();
+      if (!currentAdmin) {
+        document.getElementById('admin-auth-modal').classList.remove('hidden');
+      } else {
+        openAdminPanel();
+      }
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('admin-auth-modal').classList.add('hidden');
+    }
+
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('admin-login-form');
+      const regForm = document.getElementById('admin-register-form');
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabReg = document.getElementById('auth-tab-reg');
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tabLogin.className = 'flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-amber-500 text-amber-400 cursor-pointer';
+        tabReg.className = 'flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tabReg.className = 'flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-amber-500 text-amber-400 cursor-pointer';
+        tabLogin.className = 'flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer';
+      }
+    }
+
+    function fillDemoCreds() {
+      document.getElementById('login-user').value = 'admin';
+      document.getElementById('login-pass').value = 'admin';
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-user').value.trim().toLowerCase();
+      const p = document.getElementById('login-pass').value;
+      const err = document.getElementById('login-error-msg');
+      err.classList.add('hidden');
+
+      admins = getStoredAdmins();
+      const match = admins.find(a => (a.username.toLowerCase() === u || a.name.toLowerCase() === u) && a.password === p);
+
+      if (match) {
+        match.lastLogin = new Date().toISOString();
+        saveAdmins(admins);
+        setCurrentAdmin(match);
+        currentAdmin = match;
+        closeAdminAuthModal();
+        openAdminPanel();
+      } else {
+        err.innerText = 'Nome de utilizador ou palavra-passe incorretos.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function handleAdminRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('reg-name').value.trim();
+      const user = document.getElementById('reg-user').value.trim().toLowerCase();
+      const role = document.getElementById('reg-role').value;
+      const p1 = document.getElementById('reg-pass').value;
+      const p2 = document.getElementById('reg-pass-confirm').value;
+
+      const err = document.getElementById('reg-error-msg');
+      const succ = document.getElementById('reg-success-msg');
+      err.classList.add('hidden');
+      succ.classList.add('hidden');
+
+      if (p1 !== p2) {
+        err.innerText = 'As palavras-passe não coincidem.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      admins = getStoredAdmins();
+      if (admins.some(a => a.username.toLowerCase() === user)) {
+        err.innerText = 'Este nome de utilizador já se encontra registado.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const newAdm = {
+        id: 'adm-' + Date.now(),
+        name,
+        username: user,
+        role,
+        password: p1,
+        createdAt: new Date().toISOString(),
+        lastLogin: new Date().toISOString()
+      };
+
+      admins.push(newAdm);
+      saveAdmins(admins);
+      setCurrentAdmin(newAdm);
+      currentAdmin = newAdm;
+
+      succ.innerText = `Administrador "${name}" registado com sucesso!`;
+      succ.classList.remove('hidden');
+
+      setTimeout(() => {
+        closeAdminAuthModal();
+        openAdminPanel();
+      }, 700);
+    }
+
+    function openRegisterAdminModal() {
+      switchAuthTab('register');
+      document.getElementById('admin-auth-modal').classList.remove('hidden');
+    }
+
+    function logoutAdmin() {
+      setCurrentAdmin(null);
+      currentAdmin = null;
+      closeAdminPanel();
+    }
+
+    // ADMIN PANEL CONTROLS
+    function openAdminPanel() {
+      currentAdmin = getCurrentAdmin();
+      if (!currentAdmin) {
+        openAdminGate();
+        return;
+      }
+
+      document.getElementById('admin-bar-name').innerText = currentAdmin.name;
+      document.getElementById('admin-bar-role').innerText = `(${currentAdmin.role})`;
+
+      refreshAdminStats();
+      renderOrdersTable();
+      renderAdminRoutes();
+      renderCompaniesCards();
+      renderProvincesCards();
+      renderAdminsList();
+
+      document.getElementById('admin-panel-container').classList.remove('hidden');
+    }
+
+    function closeAdminPanel() {
+      document.getElementById('admin-panel-container').classList.add('hidden');
+    }
+
+    function switchAdminTab(tabName) {
+      ['pedidos', 'rotas', 'transportadoras', 'provincias', 'administradores'].forEach(t => {
+        const pane = document.getElementById(`admin-tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (pane) pane.classList.toggle('hidden', t !== tabName);
+        if (btn) {
+          if (t === tabName) {
+            btn.className = 'pb-3 px-2 text-sm font-bold border-b-2 border-amber-500 text-amber-400 cursor-pointer whitespace-nowrap';
+          } else {
+            btn.className = 'pb-3 px-2 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap';
+          }
+        }
+      });
+    }
+
+    function refreshAdminStats() {
+      bookings = getStoredBookings();
+      routes = getStoredRoutes();
+
+      const totalOrders = bookings.length;
+      const totalRev = bookings.reduce((sum, b) => sum + (b.totalPriceKz || 0), 0);
+      const activeRoutes = routes.filter(r => r.isActive).length;
+
+      document.getElementById('stat-total-orders').innerText = totalOrders;
+      document.getElementById('stat-total-revenue').innerText = formatKz(totalRev);
+      document.getElementById('stat-total-routes').innerText = activeRoutes;
+      document.getElementById('tab-orders-count').innerText = totalOrders;
+      document.getElementById('header-orders-badge').innerText = totalOrders;
+    }
+
+    // ORDERS MANAGEMENT (TAB 1)
+    function renderOrdersTable() {
+      bookings = getStoredBookings();
+      const search = (document.getElementById('orders-search').value || '').toLowerCase();
+      const statusFilter = document.getElementById('orders-filter-status').value;
+      const companyFilter = document.getElementById('orders-filter-company').value;
+
+      const filtered = bookings.filter(b => {
+        const matchesSearch = !search ||
+          b.ticketNumber.toLowerCase().includes(search) ||
+          b.passengerName.toLowerCase().includes(search) ||
+          b.passengerDocument.toLowerCase().includes(search) ||
+          b.origin.toLowerCase().includes(search) ||
+          b.destination.toLowerCase().includes(search) ||
+          b.passengerPhone.includes(search);
+
+        const matchesStatus = statusFilter === 'todos' || b.status === statusFilter;
+        const matchesCompany = companyFilter === 'todas' || b.companyName === companyFilter;
+
+        return matchesSearch && matchesStatus && matchesCompany;
+      });
+
+      const tbody = document.getElementById('orders-tbody');
+      const empty = document.getElementById('orders-empty-state');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        filtered.forEach(b => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-800/40 text-slate-300 transition-colors';
+
+          const badgeColor = b.status === 'confirmado' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' :
+                             b.status === 'cancelado' ? 'bg-rose-950 text-rose-400 border border-rose-800' :
+                             'bg-amber-950 text-amber-400 border border-amber-800';
+
+          tr.innerHTML = `
+            <td class="p-3.5 font-mono font-bold text-amber-400">${b.ticketNumber}</td>
+            <td class="p-3.5">
+              <div class="font-bold text-white">${b.passengerName}</div>
+              <div class="text-[10px] text-slate-400">${b.passengerDocument} • ${b.passengerPhone}</div>
+            </td>
+            <td class="p-3.5 font-medium">${b.origin} ➔ ${b.destination}</td>
+            <td class="p-3.5 font-semibold text-slate-200">${b.companyName}</td>
+            <td class="p-3.5 text-[11px]">${b.travelDate} às ${b.travelTime}</td>
+            <td class="p-3.5 text-[11px]">${b.seatNumber || '-'}</td>
+            <td class="p-3.5 font-bold text-white">${formatKz(b.totalPriceKz)}</td>
+            <td class="p-3.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}">
+                ${b.status}
+              </span>
+            </td>
+            <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+              <button onclick="viewOrderVoucher('${b.id}')" title="Ver Passagem" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+                👁️
+              </button>
+              <button onclick="toggleOrderStatus('${b.id}')" title="Mudar Estado" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer">
+                🔄
+              </button>
+              <button onclick="deleteOrder('${b.id}')" title="Eliminar" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-300 cursor-pointer">
+                🗑️
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function viewOrderVoucher(bookingId) {
+      const b = bookings.find(x => x.id === bookingId);
+      if (b) showVoucher(b);
+    }
+
+    function toggleOrderStatus(bookingId) {
+      bookings = getStoredBookings();
+      const b = bookings.find(x => x.id === bookingId);
+      if (!b) return;
+
+      if (b.status === 'confirmado') b.status = 'pendente';
+      else if (b.status === 'pendente') b.status = 'cancelado';
+      else b.status = 'confirmado';
+
+      saveBookings(bookings);
+      renderOrdersTable();
+      refreshAdminStats();
+    }
+
+    function deleteOrder(bookingId) {
+      if (confirm('Tem a certeza que deseja eliminar este pedido?')) {
+        bookings = getStoredBookings().filter(x => x.id !== bookingId);
+        saveBookings(bookings);
+        renderOrdersTable();
+        refreshAdminStats();
+      }
+    }
+
+    // EXPORT ORDERS TO CSV
+    function exportOrdersCSV() {
+      const b = getStoredBookings();
+      if (b.length === 0) {
+        alert('Não existem pedidos para exportar.');
+        return;
+      }
+
+      let csv = 'Bilhete,Passageiro,Documento,Telefone,Origem,Destino,Operadora,Data,Hora,Assento,PrecoKz,Estado,DataCriacao\n';
+      b.forEach(item => {
+        csv += `"${item.ticketNumber}","${item.passengerName}","${item.passengerDocument}","${item.passengerPhone}","${item.origin}","${item.destination}","${item.companyName}","${item.travelDate}","${item.travelTime}","${item.seatNumber}",${item.totalPriceKz},"${item.status}","${item.createdAt}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pedidos-mubula-tours-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // MANUAL COUNTER BOOKING MODAL
+    function openManualBookingModal() {
+      document.getElementById('manual-booking-modal').classList.remove('hidden');
+    }
+    function closeManualBookingModal() {
+      document.getElementById('manual-booking-modal').classList.add('hidden');
+    }
+    function handleManualBookingSubmit(e) {
+      e.preventDefault();
+      const origId = document.getElementById('manual-origin').value;
+      const destId = document.getElementById('manual-dest').value;
+      const compId = document.getElementById('manual-company').value;
+      const orig = provinces.find(p => p.id === origId);
+      const dest = provinces.find(p => p.id === destId);
+      const comp = companies.find(c => c.id === compId);
+
+      const booking = {
+        id: 'book-' + Date.now(),
+        ticketNumber: `MUB-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        passengerName: document.getElementById('manual-name').value.trim(),
+        passengerDocument: document.getElementById('manual-doc').value.trim(),
+        passengerPhone: document.getElementById('manual-phone').value.trim(),
+        passengerEmail: '',
+        origin: orig ? orig.name : 'Origem',
+        destination: dest ? dest.name : 'Destino',
+        companyName: comp ? comp.name : 'MACON',
+        companyId: compId,
+        travelDate: document.getElementById('manual-date').value,
+        travelTime: document.getElementById('manual-time').value,
+        seatNumber: 'Assento 08 (Balcão)',
+        distanceKm: 500,
+        estimatedHours: 7.5,
+        totalPriceKz: parseFloat(document.getElementById('manual-price').value || '14000'),
+        status: 'confirmado',
+        paymentMethod: 'dinheiro_terminal',
+        createdAt: new Date().toISOString()
+      };
+
+      bookings = getStoredBookings();
+      bookings.unshift(booking);
+      saveBookings(bookings);
+
+      closeManualBookingModal();
+      renderOrdersTable();
+      refreshAdminStats();
+      showVoucher(booking);
+    }
+
+    // ADICIONAR NOVAS ROTAS (TAB 2)
+    function autoCalculateRouteFields() {
+      const origId = document.getElementById('new-route-origin').value;
+      const destId = document.getElementById('new-route-dest').value;
+      const orig = provinces.find(p => p.id === origId);
+      const dest = provinces.find(p => p.id === destId);
+
+      if (orig && dest && orig.id !== dest.id) {
+        const straight = haversine(orig.lat, orig.lng, dest.lat, dest.lng);
+        const roadKm = Math.round(straight * 1.25);
+        const hours = parseFloat((roadKm / 68).toFixed(1));
+        const price = Math.round(roadKm * 18 / 100) * 100;
+
+        document.getElementById('new-route-km').value = roadKm;
+        document.getElementById('new-route-hours').value = hours;
+        document.getElementById('new-route-price').value = price;
+      }
+    }
+
+    function handleCreateNewRoute(e) {
+      e.preventDefault();
+      const origId = document.getElementById('new-route-origin').value;
+      const destId = document.getElementById('new-route-dest').value;
+      const msg = document.getElementById('route-form-msg');
+
+      if (origId === destId) {
+        msg.className = 'p-3 rounded-xl bg-rose-950 text-rose-300 text-xs block';
+        msg.innerText = 'Origem e destino não podem ser a mesma província.';
+        return;
+      }
+
+      const orig = provinces.find(p => p.id === origId);
+      const dest = provinces.find(p => p.id === destId);
+
+      // Selected companies
+      const checks = document.querySelectorAll('input[name="route-company-check"]:checked');
+      const selectedComps = Array.from(checks).map(c => c.value);
+      if (selectedComps.length === 0) selectedComps.push('macon');
+
+      const timesStr = document.getElementById('new-route-times').value;
+      const times = timesStr.split(',').map(s => s.trim()).filter(Boolean);
+
+      const newRoute = {
+        id: 'r-' + Date.now(),
+        originId: origId,
+        originName: orig ? orig.name : origId,
+        destinationId: destId,
+        destinationName: dest ? dest.name : destId,
+        distanceKm: parseFloat(document.getElementById('new-route-km').value),
+        estimatedHours: parseFloat(document.getElementById('new-route-hours').value),
+        basePriceKz: parseFloat(document.getElementById('new-route-price').value),
+        operatingCompanies: selectedComps,
+        departureTimes: times.length ? times : ['07:00', '13:00'],
+        frequency: document.getElementById('new-route-freq').value,
+        notes: document.getElementById('new-route-notes').value.trim() || 'Nova rota interprovincial Mubula Tours.',
+        isActive: true
+      };
+
+      routes = getStoredRoutes();
+      routes.unshift(newRoute);
+      saveRoutes(routes);
+
+      msg.className = 'p-3 rounded-xl bg-emerald-950 text-emerald-300 text-xs block';
+      msg.innerText = `✅ Rota ${newRoute.originName} ➔ ${newRoute.destinationName} adicionada com sucesso!`;
+
+      renderAdminRoutes();
+      refreshAdminStats();
+
+      setTimeout(() => {
+        msg.classList.add('hidden');
+      }, 4000);
+    }
+
+    function renderAdminRoutes() {
+      routes = getStoredRoutes();
+      const cont = document.getElementById('admin-routes-list');
+      const countEl = document.getElementById('admin-routes-count');
+      if (countEl) countEl.innerText = `${routes.length} rotas`;
+      cont.innerHTML = '';
+
+      routes.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-3';
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-white text-sm">${r.originName} ➔ ${r.destinationName}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.isActive ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400'}">
+                ${r.isActive ? 'Ativa' : 'Inativa'}
+              </span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="toggleRouteStatus('${r.id}')" title="Ativar/Desativar" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+                ${r.isActive ? 'Desativar' : 'Ativar'}
+              </button>
+              <button onclick="deleteRoute('${r.id}')" title="Eliminar rota" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 cursor-pointer">
+                🗑️
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-xs text-slate-400">
+            <div>📍 Distância: <b class="text-white">${r.distanceKm} km</b></div>
+            <div>⏱️ Duração: <b class="text-white">${r.estimatedHours}h</b></div>
+            <div>💰 Tarifa: <b class="text-amber-400">${formatKz(r.basePriceKz)}</b></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[10px] uppercase font-bold text-slate-500">Operadoras:</span>
+            ${(r.operatingCompanies || []).map(cId => {
+              const c = companies.find(x => x.id === cId);
+              return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">${c ? c.name : cId}</span>`;
+            }).join('')}
+          </div>
+
+          ${r.notes ? `<p class="text-[11px] text-slate-500 italic">“${r.notes}”</p>` : ''}
+        `;
+        cont.appendChild(div);
+      });
+    }
+
+    function toggleRouteStatus(id) {
+      routes = getStoredRoutes();
+      const r = routes.find(x => x.id === id);
+      if (r) {
+        r.isActive = !r.isActive;
+        saveRoutes(routes);
+        renderAdminRoutes();
+        refreshAdminStats();
+      }
+    }
+
+    function deleteRoute(id) {
+      if (confirm('Tem a certeza que deseja eliminar esta rota?')) {
+        routes = getStoredRoutes().filter(x => x.id !== id);
+        saveRoutes(routes);
+        renderAdminRoutes();
+        refreshAdminStats();
+      }
+    }
+
+    // TAB 3: COMPANIES & TARIFFS
+    function renderCompaniesCards() {
+      companies = getStoredCompanies();
+      const cont = document.getElementById('admin-companies-list');
+      cont.innerHTML = '';
+
+      companies.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-3';
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-extrabold text-white text-sm">${c.name}</h4>
+              <span class="text-[10px] text-amber-400 font-bold">${c.tag || 'Transportadora'}</span>
+            </div>
+            <button onclick="toggleCompanyActive('${c.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.isActive ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400'} cursor-pointer">
+              ${c.isActive ? 'Operacional' : 'Inativa'}
+            </button>
+          </div>
+          <p class="text-xs text-slate-400">${c.description}</p>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Tarifa por km:</span>
+            <div class="flex items-center gap-1.5">
+              <input type="number" step="0.5" id="comp-rate-${c.id}" value="${c.rate}" class="w-16 px-2 py-1 text-xs bg-slate-800 border border-slate-700 rounded-lg text-white font-bold" />
+              <button onclick="saveCompanyRate('${c.id}')" class="px-2.5 py-1 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg cursor-pointer">
+                Guardar
+              </button>
+            </div>
+          </div>
+        `;
+        cont.appendChild(div);
+      });
+    }
+
+    function saveCompanyRate(id) {
+      const input = document.getElementById(`comp-rate-${id}`);
+      const val = parseFloat(input.value);
+      if (val > 0) {
+        companies = getStoredCompanies();
+        const c = companies.find(x => x.id === id);
+        if (c) {
+          c.rate = val;
+          saveCompanies(companies);
+          alert(`Tarifa da operadora ${c.name} atualizada para ${val} Kz/km.`);
+          renderCompaniesCards();
+        }
+      }
+    }
+
+    function toggleCompanyActive(id) {
+      companies = getStoredCompanies();
+      const c = companies.find(x => x.id === id);
+      if (c) {
+        c.isActive = !c.isActive;
+        saveCompanies(companies);
+        renderCompaniesCards();
+      }
+    }
+
+    // TAB 4: PROVINCES & TERMINALS
+    function renderProvincesCards() {
+      const grid = document.getElementById('admin-provinces-grid');
+      grid.innerHTML = '';
+
+      provinces.forEach(p => {
+        const d = document.createElement('div');
+        d.className = 'p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs';
+        d.innerHTML = `
+          <div class="flex items-center justify-between font-bold text-white">
+            <span>${p.name}</span>
+            <span class="font-mono text-[10px] text-amber-400">${p.code}</span>
+          </div>
+          <span class="text-[11px] text-slate-400 block mt-1">${p.terminalName || ''}</span>
+        `;
+        grid.appendChild(d);
+      });
+    }
+
+    // TAB 5: ADMINS MANAGEMENT
+    function renderAdminsList() {
+      admins = getStoredAdmins();
+      currentAdmin = getCurrentAdmin();
+      const cont = document.getElementById('admins-list-container');
+      cont.innerHTML = '';
+
+      admins.forEach(adm => {
+        const isCurrent = currentAdmin && (currentAdmin.id === adm.id || currentAdmin.username === adm.username);
+        const div = document.createElement('div');
+        div.className = 'py-3 flex items-center justify-between gap-3 text-xs';
+        div.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white text-sm">${adm.name}</span>
+              ${isCurrent ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 border border-emerald-600 text-emerald-300">Sessão Atual</span>' : ''}
+            </div>
+            <span class="text-slate-400">@${adm.username} • ${adm.role}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            ${admins.length > 1 && !isCurrent ? `<button onclick="deleteAdmin('${adm.id}')" class="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer">🗑️</button>` : ''}
+          </div>
+        `;
+        cont.appendChild(div);
+      });
+    }
+
+    function submitInlineAdmin(e) {
+      e.preventDefault();
+      const name = document.getElementById('inline-adm-name').value.trim();
+      const user = document.getElementById('inline-adm-user').value.trim().toLowerCase();
+      const role = document.getElementById('inline-adm-role').value;
+      const pass = document.getElementById('inline-adm-pass').value;
+      const msg = document.getElementById('inline-admin-msg');
+
+      admins = getStoredAdmins();
+      if (admins.some(a => a.username.toLowerCase() === user)) {
+        msg.className = 'p-3 mb-4 rounded-xl bg-rose-950 text-rose-300 text-xs block';
+        msg.innerText = 'Nome de utilizador já existente.';
+        return;
+      }
+
+      admins.push({
+        id: 'adm-' + Date.now(),
+        name,
+        username: user,
+        role,
+        password: pass,
+        createdAt: new Date().toISOString()
+      });
+      saveAdmins(admins);
+
+      msg.className = 'p-3 mb-4 rounded-xl bg-emerald-950 text-emerald-300 text-xs block';
+      msg.innerText = `✅ Administrador "${name}" registado com sucesso!`;
+      document.getElementById('inline-adm-name').value = '';
+      document.getElementById('inline-adm-user').value = '';
+      document.getElementById('inline-adm-pass').value = '';
+
+      renderAdminsList();
+      refreshAdminStats();
+      setTimeout(() => msg.classList.add('hidden'), 3500);
+    }
+
+    function deleteAdmin(id) {
+      if (confirm('Remover este administrador?')) {
+        admins = getStoredAdmins().filter(a => a.id !== id);
+        saveAdmins(admins);
+        renderAdminsList();
+        refreshAdminStats();
+      }
+    }
+
+    // DOWNLOAD COMPLETE SELF HTML FUNCTION
+    function downloadSelfHtml() {
+      // Create a Blob from document outerHTML
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mubula-tours.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
